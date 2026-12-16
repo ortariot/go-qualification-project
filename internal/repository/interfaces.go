@@ -10,11 +10,8 @@ type UserRepository interface {
 	Create(ctx context.Context, user *model.User) error
 	GetByID(ctx context.Context, id int) (*model.User, error)
 	GetByEmail(ctx context.Context, email string) (*model.User, error)
-	GetByUsername(ctx context.Context, username string) (*model.User, error)
 	ExistsByEmail(ctx context.Context, email string) (bool, error)
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
-	Update(ctx context.Context, user *model.User) error
-	Delete(ctx context.Context, id int) error
 }
 
 type PostRepository interface {
@@ -29,7 +26,6 @@ type PostRepository interface {
 
 type CommentRepository interface {
 	Create(ctx context.Context, comment *model.Comment) error
-	GetByID(ctx context.Context, id int) (*model.Comment, error)
 	GetByPostID(ctx context.Context, postID int, limit, offset int) ([]*model.Comment, error)
 	GetCountByPostID(ctx context.Context, postID int) (int, error)
 }

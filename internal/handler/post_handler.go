@@ -49,7 +49,7 @@ func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	post, err := h.postService.GetByID(r.Context(), postID, userIDFromRequest(r))
+	post, err := h.postService.GetByID(r.Context(), postID)
 	if err != nil {
 		HandleServiceError(w, err)
 		return

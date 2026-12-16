@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -31,22 +30,6 @@ func (r *CommentRepo) Create(ctx context.Context, comment *model.Comment) error 
 		return fmt.Errorf("insert comment: %w", err)
 	}
 	return nil
-}
-
-func (r *CommentRepo) GetByID(ctx context.Context, id int) (*model.Comment, error) {
-	comment := &model.Comment{}
-	err := r.db.QueryRowContext(ctx,
-		`SELECT id, content, post_id, author_id, created_at, updated_at
-		 FROM comments WHERE id = $1`, id,
-	).Scan(&comment.ID, &comment.Content, &comment.PostID, &comment.AuthorID,
-		&comment.CreatedAt, &comment.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("query comment %d: %w", id, err)
-	}
-	return comment, nil
 }
 
 func (r *CommentRepo) GetByPostID(ctx context.Context, postID int, limit, offset int) ([]*model.Comment, error) {

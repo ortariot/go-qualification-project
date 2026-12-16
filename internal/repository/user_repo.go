@@ -56,47 +56,12 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, e
 		FROM users WHERE email = $1`, email)
 }
 
-func (r *UserRepo) GetByUsername(ctx context.Context, username string) (*model.User, error) {
-	return r.scanOne(ctx, `SELECT id, username, email, password, created_at, updated_at
-		FROM users WHERE username = $1`, username)
-}
-
 func (r *UserRepo) ExistsByEmail(ctx context.Context, email string) (bool, error) {
 	return r.exists(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, email)
 }
 
 func (r *UserRepo) ExistsByUsername(ctx context.Context, username string) (bool, error) {
 	return r.exists(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE username = $1)`, username)
-}
-
-func (r *UserRepo) Update(ctx context.Context, user *model.User) error {
-	user.UpdatedAt = time.Now()
-
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET username = $1, email = $2, password = $3, updated_at = $4
-		 WHERE id = $5`,
-		user.Username, user.Email, user.Password, user.UpdatedAt, user.ID)
-	if err != nil {
-		if isUniqueViolation(err) {
-			return apperrors.ErrUserAlreadyExists
-		}
-		return fmt.Errorf("update user %d: %w", user.ID, err)
-	}
-	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
-		return apperrors.ErrUserNotFound
-	}
-	return nil
-}
-
-func (r *UserRepo) Delete(ctx context.Context, id int) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
-	if err != nil {
-		return fmt.Errorf("delete user %d: %w", id, err)
-	}
-	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
-		return apperrors.ErrUserNotFound
-	}
-	return nil
 }
 
 func (r *UserRepo) scanOne(ctx context.Context, query string, args ...any) (*model.User, error) {

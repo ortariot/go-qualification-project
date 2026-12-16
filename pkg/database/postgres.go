@@ -3,12 +3,15 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -44,64 +47,51 @@ func NewPostgresDB(dsn string) (*sql.DB, error) {
 }
 
 func Migrate(db *sql.DB, dir string) error {
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-version    TEXT PRIMARY KEY,
-applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-	)`); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
+	if err := dropLegacySchemaMigrations(db); err != nil {
+		return err
 	}
 
-	entries, err := os.ReadDir(dir)
+	driver, err := postgres.WithInstance(db, &postgres.Config{})
 	if err != nil {
-		return fmt.Errorf("read migrations dir %s: %w", dir, err)
+		return fmt.Errorf("create migrate driver: %w", err)
 	}
 
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".sql" {
-			continue
-		}
-		applied, err := isApplied(db, entry.Name())
-		if err != nil {
-			return err
-		}
-		if applied {
-			continue
-		}
-		if err := applyMigration(db, dir, entry.Name()); err != nil {
-			return err
-		}
-		log.Printf("applied migration %s", entry.Name())
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("resolve migrations dir: %w", err)
+	}
+
+	m, err := migrate.NewWithDatabaseInstance("file://"+absDir, "postgres", driver)
+	if err != nil {
+		return fmt.Errorf("init migrate: %w", err)
+	}
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("apply migrations: %w", err)
 	}
 	return nil
 }
 
-func isApplied(db *sql.DB, version string) (bool, error) {
-	var applied bool
-	if err := db.QueryRow(
-		`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)`, version,
-	).Scan(&applied); err != nil {
-		return false, fmt.Errorf("check migration %s: %w", version, err)
-	}
-	return applied, nil
-}
-
-func applyMigration(db *sql.DB, dir, name string) error {
-	body, err := os.ReadFile(filepath.Join(dir, name))
+func dropLegacySchemaMigrations(db *sql.DB) error {
+	var legacy bool
+	err := db.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM information_schema.tables
+			WHERE table_schema = current_schema() AND table_name = 'schema_migrations'
+		)
+		AND NOT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = 'schema_migrations'
+			  AND column_name = 'dirty'
+		)`).Scan(&legacy)
 	if err != nil {
-		return fmt.Errorf("read migration %s: %w", name, err)
+		return fmt.Errorf("inspect schema_migrations: %w", err)
 	}
-
-	tx, err := db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin tx for %s: %w", name, err)
+	if legacy {
+		if _, err := db.Exec(`DROP TABLE schema_migrations`); err != nil {
+			return fmt.Errorf("drop legacy schema_migrations: %w", err)
+		}
+		log.Println("dropped legacy schema_migrations table")
 	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec(string(body)); err != nil {
-		return fmt.Errorf("apply migration %s: %w", name, err)
-	}
-	if _, err := tx.Exec(`INSERT INTO schema_migrations (version) VALUES ($1)`, name); err != nil {
-		return fmt.Errorf("record migration %s: %w", name, err)
-	}
-	return tx.Commit()
+	return nil
 }

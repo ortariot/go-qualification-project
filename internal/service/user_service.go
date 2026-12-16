@@ -85,17 +85,6 @@ func (s *UserService) GetByID(ctx context.Context, id int) (*model.User, error) 
 	return user, nil
 }
 
-func (s *UserService) GetByEmail(ctx context.Context, email string) (*model.User, error) {
-	user, err := s.userRepo.GetByEmail(ctx, email)
-	if err != nil {
-		return nil, fmt.Errorf("get user by email: %w", err)
-	}
-	if user == nil {
-		return nil, apperrors.ErrUserNotFound
-	}
-	return user, nil
-}
-
 func (s *UserService) issueToken(user *model.User) (*model.TokenResponse, error) {
 	token, expiresAt, err := s.jwtManager.Generate(user.ID, user.Email, user.Username)
 	if err != nil {

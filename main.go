@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -35,23 +34,13 @@ func main() {
 	}
 	cfg := config.Load()
 
-	migrationsDir := cfg.MigrationsDir
-	if migrationsDir == "" {
-		var err error
-		migrationsDir, err = findMigrationsDir()
-		if err != nil {
-			log.Fatalf("migrations: %v", err)
-		}
-	}
-
 	db, err := database.NewPostgresDB(cfg.DB.DSN())
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
-	defer db.Close()
 	log.Printf("connected to postgres %s:%s/%s", cfg.DB.Host, cfg.DB.Port, cfg.DB.Name)
 
-	if err := database.Migrate(db, migrationsDir); err != nil {
+	if err := database.Migrate(db, "migrations"); err != nil {
 		log.Fatalf("migrate: %v", err)
 	}
 
@@ -135,7 +124,7 @@ func setupRouter(
 		rt.Post("/register", authHandler.Register)
 		rt.Post("/login", authHandler.Login)
 		rt.Get("/posts", postHandler.GetAll)
-		rt.Get("/posts/{id}", authMW.OptionalAuth(postHandler.GetByID))
+		rt.Get("/posts/{id}", postHandler.GetByID)
 		rt.Get("/posts/author/{authorID}", postHandler.GetByAuthor)
 		rt.Get("/posts/{id}/comments", commentHandler.GetByPost)
 
@@ -158,19 +147,4 @@ type healthResponse struct {
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, healthResponse{Status: "ok"}, http.StatusOK)
-}
-
-func findMigrationsDir() (string, error) {
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	for level := 0; level < 3; level++ {
-		candidate := filepath.Join(dir, "migrations")
-		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return candidate, nil
-		}
-		dir = filepath.Dir(dir)
-	}
-	return "", errors.New("migrations directory not found")
 }

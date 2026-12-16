@@ -31,11 +31,7 @@ func newTestAPI(t *testing.T) http.Handler {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	migrationsDir, err := findMigrationsDir()
-	if err != nil {
-		t.Fatalf("migrations dir: %v", err)
-	}
-	if err := database.Migrate(db, migrationsDir); err != nil {
+	if err := database.Migrate(db, "migrations"); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
@@ -88,7 +84,7 @@ func TestAPIEndpoints(t *testing.T) {
 	r := newTestAPI(t)
 
 	email := fmt.Sprintf("e2e_%d@example.com", time.Now().UnixNano())
-	username := "e2e_user"
+	username := fmt.Sprintf("e2e_user_%d", time.Now().UnixNano())
 	password := "password123"
 	var token string
 

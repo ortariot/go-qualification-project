@@ -8,12 +8,11 @@ import (
 )
 
 type Config struct {
-	ServerHost    string
-	ServerPort    string
-	DB            DBConfig
-	JWT           JWTConfig
-	EventLogPath  string
-	MigrationsDir string
+	ServerHost   string
+	ServerPort   string
+	DB           DBConfig
+	JWT          JWTConfig
+	EventLogPath string
 }
 
 type DBConfig struct {
@@ -51,8 +50,7 @@ func Load() *Config {
 			Secret:      getenv("JWT_SECRET", ""),
 			ExpiryHours: getenvInt("JWT_EXPIRY_HOURS", 24),
 		},
-		EventLogPath:  getenv("EVENT_LOG_PATH", "log.txt"),
-		MigrationsDir: os.Getenv("MIGRATIONS_DIR"),
+		EventLogPath: getenv("EVENT_LOG_PATH", "log.txt"),
 	}
 	if cfg.JWT.Secret == "" {
 		cfg.JWT.Secret = "insecure-dev-secret"

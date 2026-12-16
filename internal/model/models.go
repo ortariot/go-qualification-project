@@ -52,7 +52,6 @@ type PostCreateRequest struct {
 
 type CommentCreateRequest struct {
 	Content string `json:"content" validate:"required,min=1,max=1000"`
-	PostID  int    `json:"post_id" validate:"required,gt=0"`
 }
 
 type UserResponse struct {
@@ -119,9 +118,5 @@ func (r *UserLoginRequest) Validate() error {
 }
 
 func (r *PostCreateRequest) Validate() error {
-	return validate.Struct(r)
-}
-
-func (r *CommentCreateRequest) Validate() error {
 	return validate.Struct(r)
 }

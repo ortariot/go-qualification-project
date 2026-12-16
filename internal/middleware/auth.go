@@ -35,17 +35,6 @@ func (m *AuthMiddleware) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (m *AuthMiddleware) OptionalAuth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if token := extractToken(r); token != "" {
-			if claims, err := m.jwtManager.Parse(token); err == nil {
-				r = r.WithContext(withUserClaims(r.Context(), claims))
-			}
-		}
-		next(w, r)
-	}
-}
-
 func (m *AuthMiddleware) claimsFromRequest(w http.ResponseWriter, r *http.Request) (*auth.UserClaims, bool) {
 	token := extractToken(r)
 	if token == "" {
@@ -101,7 +90,8 @@ func respondWithJSON(w http.ResponseWriter, code int, payload any) {
 
 func respondWithError(w http.ResponseWriter, message string, code int) {
 	type ErrorResponse struct {
-		Error string `json:"error"`
+		Error   string `json:"error"`
+		Message string `json:"message"`
 	}
-	respondWithJSON(w, code, ErrorResponse{Error: message})
+	respondWithJSON(w, code, ErrorResponse{Error: http.StatusText(code), Message: message})
 }

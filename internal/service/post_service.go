@@ -36,7 +36,7 @@ func (s *PostService) Create(ctx context.Context, userID int, req *model.PostCre
 	return post, nil
 }
 
-func (s *PostService) GetByID(ctx context.Context, id int, requestorID int) (*model.Post, error) {
+func (s *PostService) GetByID(ctx context.Context, id int) (*model.Post, error) {
 	if id <= 0 {
 		return nil, apperrors.ErrInvalidPostID
 	}

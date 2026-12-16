@@ -73,21 +73,21 @@ docker compose down -v       # удалить ещё и данные БД
 
 ## Миграции
 
-Схема БД описывается SQL-файлами в каталоге `migrations/`:
+Миграции управляются [golang-migrate](https://github.com/golang-migrate/migrate).
+Схема БД описывается парами файлов `*.up.sql` / `*.down.sql` в каталоге `migrations/`:
 
 ```
-001_init_schema.sql       создание таблиц users, posts, comments
-002_add_foreign_keys.sql  внешние ключи (author_id, post_id)
-003_create_indexes.sql    индексы для выборок по email, author_id, post_id
+000001_init_schema.up.sql        создание таблиц users, posts, comments
+000002_add_foreign_keys.up.sql   внешние ключи (author_id, post_id)
+000003_create_indexes.up.sql     индексы для выборок по email, author_id, post_id
 ```
 
 Миграции применяются автоматически при старте приложения (до запуска сервера).
-Применение отслеживается в служебной таблице `schema_migrations`: каждый файл
-выполняется ровно один раз, в порядке имён файлов. Уже применённые файлы
-пропускаются.
+Состояние хранится в служебной таблице `schema_migrations` (версия + флаг `dirty`):
+каждая миграция выполняется ровно один раз, в порядке номеров версий.
 
-Каждая миграция выполняется в отдельной транзакции. Чтобы добавить изменение
-схемы, положите новый файл вида `NNN_description.sql` в `migrations/` и
+Чтобы добавить изменение схемы, положите новую пару файлов вида
+`000004_description.up.sql` / `000004_description.down.sql` в `migrations/` и
 перезапустите приложение (`go run main.go` или `docker compose up --build`).
 
 ## Swagger / OpenAPI
