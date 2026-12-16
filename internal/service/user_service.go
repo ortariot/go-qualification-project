@@ -1,15 +1,15 @@
 package service
 
 import (
-"context"
-"fmt"
+	"context"
+	"fmt"
 
-"golang.org/x/crypto/bcrypt"
+	"golang.org/x/crypto/bcrypt"
 
-"advanced-blog-management-system/internal/errors/apperrors"
-"advanced-blog-management-system/internal/model"
-"advanced-blog-management-system/internal/repository"
-"advanced-blog-management-system/pkg/auth"
+	"advanced-blog-management-system/internal/errors/apperrors"
+	"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/repository"
+	"advanced-blog-management-system/pkg/auth"
 )
 
 type UserService struct {

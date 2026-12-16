@@ -18,7 +18,7 @@
 ## Структура проекта
 
 ```
-api/                    точка входа: main.go, роутер, DI, graceful shutdown
+main.go                 точка входа: роутер, DI, graceful shutdown
 internal/
   config/               загрузка конфигурации из env
   errors/apperrors/     сентинел-ошибки домена
@@ -57,7 +57,7 @@ docker compose up --build   # postgres + api
 
 ```bash
 docker compose up -d postgres
-go run ./api
+go run main.go
 ```
 
 Приложение доступно на http://localhost:8080.
@@ -70,6 +70,18 @@ go run ./api
 docker compose down          # остановить контейнеры
 docker compose down -v       # удалить ещё и данные БД
 ```
+
+## Swagger / OpenAPI
+
+Интерактивная документация (OpenAPI) доступна после старта приложения:
+
+```
+http://localhost:8080/swagger/index.html
+```
+
+Спецификация (`docs/swagger.json`, `docs/swagger.yaml`) встроена в бинарник.
+Для авторизации в Swagger UI используйте кнопку «Authorize» и вставьте токен
+из `/login` или `/register` (в формате `Bearer <token>` или просто сам токен).
 
 ## API эндпоинты
 
@@ -219,7 +231,7 @@ EVENT_LOG_PATH=log.txt
 go build ./...        # сборка
 go vet ./...         # статический анализ
 gofmt -l .           # проверка форматирования
-go run ./api         # локальный запуск
+go run main.go       # локальный запуск
 docker compose up --build  # запуск в Docker
 tail -f log.txt      # просмотр лога событий
 ```

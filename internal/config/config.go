@@ -1,10 +1,10 @@
 package config
 
 import (
-"fmt"
-"log"
-"os"
-"strconv"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
 )
 
 type Config struct {
@@ -27,7 +27,7 @@ type DBConfig struct {
 
 func (c DBConfig) DSN() string {
 	return fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-c.Host, c.Port, c.User, c.Password, c.Name, c.SSLMode)
+		c.Host, c.Port, c.User, c.Password, c.Name, c.SSLMode)
 }
 
 type JWTConfig struct {
@@ -37,8 +37,8 @@ type JWTConfig struct {
 
 func Load() *Config {
 	cfg := &Config{
-		ServerHost:    getenv("SERVER_HOST", "0.0.0.0"),
-		ServerPort:    getenv("SERVER_PORT", "8080"),
+		ServerHost: getenv("SERVER_HOST", "0.0.0.0"),
+		ServerPort: getenv("SERVER_PORT", "8080"),
 		DB: DBConfig{
 			Host:     getenv("DB_HOST", "localhost"),
 			Port:     getenv("DB_PORT", "5433"),

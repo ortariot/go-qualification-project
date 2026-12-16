@@ -82,11 +82,15 @@ func GetUsernameFromContext(ctx context.Context) (string, bool) {
 }
 
 func extractToken(r *http.Request) string {
-	parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if auth == "" {
 		return ""
 	}
-	return strings.TrimSpace(parts[1])
+	parts := strings.SplitN(auth, " ", 2)
+	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+		return strings.TrimSpace(parts[1])
+	}
+	return auth
 }
 
 func respondWithJSON(w http.ResponseWriter, code int, payload any) {

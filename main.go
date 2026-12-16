@@ -1,4 +1,3 @@
-// Command api — точка входа REST API блог-платформы.
 package main
 
 import (
@@ -15,7 +14,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/joho/godotenv"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 
+	_ "advanced-blog-management-system/docs"
 	"advanced-blog-management-system/internal/config"
 	"advanced-blog-management-system/internal/handler"
 	"advanced-blog-management-system/internal/logger"
@@ -26,11 +27,9 @@ import (
 	"advanced-blog-management-system/pkg/database"
 )
 
-// shutdownTimeout — максимальное время graceful shutdown сервера.
 const shutdownTimeout = 30 * time.Second
 
 func main() {
-	// .env не критичен: переменные могут быть заданы в окружении (Docker, CI).
 	if err := godotenv.Load(); err != nil {
 		log.Println("no .env file found, using environment variables")
 	}
@@ -56,7 +55,6 @@ func main() {
 		log.Fatalf("migrate: %v", err)
 	}
 
-	// Dependency injection: репозитории -> сервисы -> хендлеры.
 	jwtManager := auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.ExpiryHours)
 
 	userRepo := repository.NewUserRepo(db)
@@ -97,7 +95,6 @@ func main() {
 		}
 	}()
 
-	// Ожидаем SIGINT/SIGTERM, затем аккуратно останавливаем сервер и воркеров.
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
@@ -108,16 +105,13 @@ func main() {
 	if err := server.Shutdown(ctx); err != nil {
 		log.Printf("server shutdown: %v", err)
 	}
-	eventLogger.Stop() // воркер сбрасывает накопившиеся события и завершается
+	eventLogger.Stop()
 	if err := db.Close(); err != nil {
 		log.Printf("close database: %v", err)
 	}
 	log.Println("server stopped")
 }
 
-// setupRouter собирает маршруты. Эндпоинты регистрируются дважды:
-// в корне (POST /register, ... — как в задании) и под префиксом /api
-// (POST /api/register, ... — как в README шаблона).
 func setupRouter(
 	authHandler *handler.AuthHandler,
 	postHandler *handler.PostHandler,
@@ -130,10 +124,14 @@ func setupRouter(
 	r.Use(loggingMW.Logger)
 	r.Use(loggingMW.CORS)
 
+	r.Get("/swagger", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/swagger/index.html", http.StatusMovedPermanently)
+	})
+	r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.PersistAuthorization(true)))
+
 	registerRoutes := func(rt chi.Router) {
 		rt.Get("/health", healthHandler)
 
-		// Публичные эндпоинты.
 		rt.Post("/register", authHandler.Register)
 		rt.Post("/login", authHandler.Login)
 		rt.Get("/posts", postHandler.GetAll)
@@ -141,7 +139,6 @@ func setupRouter(
 		rt.Get("/posts/author/{authorID}", postHandler.GetByAuthor)
 		rt.Get("/posts/{id}/comments", commentHandler.GetByPost)
 
-		// Защищённые эндпоинты (требуют Authorization: Bearer <token>).
 		rt.Group(func(protected chi.Router) {
 			protected.Use(middleware.ToMiddleware(authMW.RequireAuth))
 			protected.Post("/posts", postHandler.Create)
@@ -150,18 +147,19 @@ func setupRouter(
 		})
 	}
 
-	registerRoutes(r)               // корень: /register, /login, /posts, ...
-	r.Route("/api", registerRoutes) // префикс: /api/register, /api/posts, ...
+	registerRoutes(r)
+	r.Route("/api", registerRoutes)
 	return r
 }
 
-// healthHandler отвечает состоянием сервиса.
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	handler.WriteJSON(w, map[string]string{"status": "ok"}, http.StatusOK)
+type healthResponse struct {
+	Status string `json:"status"`
 }
 
-// findMigrationsDir ищет каталог migrations в текущей директории и выше
-// (до двух уровней), чтобы работать и из корня проекта, и из Docker.
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	handler.WriteJSON(w, healthResponse{Status: "ok"}, http.StatusOK)
+}
+
 func findMigrationsDir() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {

@@ -1,9 +1,9 @@
 package repository
 
 import (
-"context"
+	"context"
 
-"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/model"
 )
 
 type UserRepository interface {

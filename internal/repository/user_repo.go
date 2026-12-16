@@ -1,16 +1,16 @@
 package repository
 
 import (
-"context"
-"database/sql"
-"errors"
-"fmt"
-"time"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
 
-"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgconn"
 
-"advanced-blog-management-system/internal/errors/apperrors"
-"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/errors/apperrors"
+	"advanced-blog-management-system/internal/model"
 )
 
 const uniqueViolation = "23505"
@@ -33,10 +33,10 @@ func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 	user.CreatedAt, user.UpdatedAt = now, now
 
 	err := r.db.QueryRowContext(ctx,
-`INSERT INTO users (username, email, password, created_at, updated_at)
+		`INSERT INTO users (username, email, password, created_at, updated_at)
 		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-user.Username, user.Email, user.Password, now, now,
-).Scan(&user.ID)
+		user.Username, user.Email, user.Password, now, now,
+	).Scan(&user.ID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return apperrors.ErrUserAlreadyExists
@@ -73,9 +73,9 @@ func (r *UserRepo) Update(ctx context.Context, user *model.User) error {
 	user.UpdatedAt = time.Now()
 
 	res, err := r.db.ExecContext(ctx,
-`UPDATE users SET username = $1, email = $2, password = $3, updated_at = $4
+		`UPDATE users SET username = $1, email = $2, password = $3, updated_at = $4
 		 WHERE id = $5`,
-user.Username, user.Email, user.Password, user.UpdatedAt, user.ID)
+		user.Username, user.Email, user.Password, user.UpdatedAt, user.ID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return apperrors.ErrUserAlreadyExists
@@ -102,7 +102,7 @@ func (r *UserRepo) Delete(ctx context.Context, id int) error {
 func (r *UserRepo) scanOne(ctx context.Context, query string, args ...any) (*model.User, error) {
 	user := &model.User{}
 	err := r.db.QueryRowContext(ctx, query, args...).Scan(
-&user.ID, &user.Username, &user.Email, &user.Password, &user.CreatedAt, &user.UpdatedAt,
+		&user.ID, &user.Username, &user.Email, &user.Password, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

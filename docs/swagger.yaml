@@ -1,0 +1,491 @@
+basePath: /
+definitions:
+  advanced-blog-management-system_internal_model.CommentCreateRequest:
+    properties:
+      content:
+        maxLength: 1000
+        minLength: 1
+        type: string
+      post_id:
+        type: integer
+    required:
+    - content
+    - post_id
+    type: object
+  advanced-blog-management-system_internal_model.CommentResponse:
+    properties:
+      author:
+        $ref: '#/definitions/advanced-blog-management-system_internal_model.UserResponse'
+      author_id:
+        type: integer
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      post_id:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  advanced-blog-management-system_internal_model.CommentsListResponse:
+    properties:
+      comments:
+        items:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.CommentResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  advanced-blog-management-system_internal_model.PostCreateRequest:
+    properties:
+      content:
+        minLength: 1
+        type: string
+      title:
+        maxLength: 200
+        minLength: 1
+        type: string
+    required:
+    - content
+    - title
+    type: object
+  advanced-blog-management-system_internal_model.PostResponse:
+    properties:
+      author:
+        $ref: '#/definitions/advanced-blog-management-system_internal_model.UserResponse'
+      author_id:
+        type: integer
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+    type: object
+  advanced-blog-management-system_internal_model.PostsListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      posts:
+        items:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.PostResponse'
+        type: array
+      total:
+        type: integer
+    type: object
+  advanced-blog-management-system_internal_model.TokenResponse:
+    properties:
+      expires_at:
+        type: string
+      token:
+        type: string
+      user:
+        $ref: '#/definitions/advanced-blog-management-system_internal_model.UserResponse'
+    type: object
+  advanced-blog-management-system_internal_model.UserCreateRequest:
+    properties:
+      email:
+        type: string
+      password:
+        minLength: 6
+        type: string
+      username:
+        maxLength: 50
+        minLength: 3
+        type: string
+    required:
+    - email
+    - password
+    - username
+    type: object
+  advanced-blog-management-system_internal_model.UserLoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  advanced-blog-management-system_internal_model.UserResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      username:
+        type: string
+    type: object
+  api.healthResponse:
+    properties:
+      status:
+        type: string
+    type: object
+  internal_handler.ErrorResponse:
+    properties:
+      error:
+        type: string
+      message:
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+  description: 'Blog platform REST API: registration and login (JWT), posts, comments,
+    user profile.'
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: Blog Management System API
+  version: "1.0"
+paths:
+  /health:
+    get:
+      description: Service health check.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Service status
+          schema:
+            $ref: '#/definitions/api.healthResponse'
+      summary: Health check
+      tags:
+      - health
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticates a user and returns a JWT token.
+      parameters:
+      - description: Credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.UserLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful login
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.TokenResponse'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Invalid credentials
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Log in
+      tags:
+      - auth
+  /posts:
+    get:
+      description: Returns a paginated list of posts.
+      parameters:
+      - default: 10
+        description: Number of records (1..100)
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of posts
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.PostsListResponse'
+        "400":
+          description: Invalid parameters
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: List posts
+      tags:
+      - posts
+    post:
+      consumes:
+      - application/json
+      description: Creates a post on behalf of the current user.
+      parameters:
+      - description: Post data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.PostCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Post created
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.PostResponse'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a post
+      tags:
+      - posts
+  /posts/{id}:
+    get:
+      description: Returns a post by its ID.
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Post
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.PostResponse'
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Get a post by ID
+      tags:
+      - posts
+  /posts/{id}/comments:
+    get:
+      description: Returns a paginated list of comments for a post.
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - default: 10
+        description: Number of records (1..100)
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of comments
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.CommentsListResponse'
+        "400":
+          description: Invalid parameters
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Post comments
+      tags:
+      - comments
+    post:
+      consumes:
+      - application/json
+      description: Creates a comment on a post on behalf of the current user.
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Comment data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.CommentCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Comment created
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.CommentResponse'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a comment
+      tags:
+      - comments
+  /posts/author/{authorID}:
+    get:
+      description: Returns a paginated list of posts by the given author.
+      parameters:
+      - description: Author ID
+        in: path
+        name: authorID
+        required: true
+        type: integer
+      - default: 10
+        description: Number of records (1..100)
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of posts
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.PostsListResponse'
+        "400":
+          description: Invalid parameters
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Posts by author
+      tags:
+      - posts
+  /profile:
+    get:
+      description: Returns the user data from the JWT token.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Profile
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Current user profile
+      tags:
+      - auth
+  /register:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user and returns a JWT token.
+      parameters:
+      - description: Registration data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/advanced-blog-management-system_internal_model.UserCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: User created
+          schema:
+            $ref: '#/definitions/advanced-blog-management-system_internal_model.TokenResponse'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: User already exists
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Register a user
+      tags:
+      - auth
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

@@ -1,9 +1,9 @@
 package model
 
 import (
-"time"
+	"time"
 
-"github.com/go-playground/validator/v10"
+	"github.com/go-playground/validator/v10"
 )
 
 var validate = validator.New()

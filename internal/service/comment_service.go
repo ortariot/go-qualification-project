@@ -1,13 +1,13 @@
 package service
 
 import (
-"context"
-"fmt"
-"strings"
+	"context"
+	"fmt"
+	"strings"
 
-"advanced-blog-management-system/internal/errors/apperrors"
-"advanced-blog-management-system/internal/model"
-"advanced-blog-management-system/internal/repository"
+	"advanced-blog-management-system/internal/errors/apperrors"
+	"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/repository"
 )
 
 const maxCommentContentLength = 1000
@@ -19,9 +19,9 @@ type CommentService struct {
 }
 
 func NewCommentService(
-repo repository.CommentRepository,
-postRepo repository.PostRepository,
-userRepo repository.UserRepository,
+	repo repository.CommentRepository,
+	postRepo repository.PostRepository,
+	userRepo repository.UserRepository,
 ) *CommentService {
 	return &CommentService{
 		repo:     repo,

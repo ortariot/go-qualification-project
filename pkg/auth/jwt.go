@@ -1,11 +1,11 @@
 package auth
 
 import (
-"errors"
-"fmt"
-"time"
+	"errors"
+	"fmt"
+	"time"
 
-"github.com/golang-jwt/jwt/v5"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type UserClaims struct {
@@ -51,7 +51,7 @@ func (m *JWTManager) Generate(userID int, email, username string) (string, time.
 func (m *JWTManager) Parse(tokenString string) (*UserClaims, error) {
 	claims := &UserClaims{}
 	_, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
-if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}
 		return m.secret, nil

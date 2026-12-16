@@ -1,8 +1,8 @@
 package service
 
 const (
-defaultPaginationLimit = 10
-maxPaginationLimit     = 100
+	defaultPaginationLimit = 10
+	maxPaginationLimit     = 100
 )
 
 func normalizePagination(limit, offset int) (int, int) {

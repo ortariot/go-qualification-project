@@ -50,7 +50,6 @@ func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, resp, http.StatusCreated)
 }
 
-// GetByPost обрабатывает GET /posts/{id}/comments?limit=10&offset=0.
 func (h *CommentHandler) GetByPost(w http.ResponseWriter, r *http.Request) {
 	postID, ok := postIDFromURL(w, r)
 	if !ok {

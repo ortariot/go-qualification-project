@@ -1,23 +1,23 @@
 package database
 
 import (
-"context"
-"database/sql"
-"fmt"
-"log"
-"os"
-"path/filepath"
-"time"
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"time"
 
-_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 const (
-pingAttempts = 10
-pingTimeout  = 2 * time.Second
-pingInterval = 1 * time.Second
-maxOpenConns = 25
-connLifetime = 5 * time.Minute
+	pingAttempts = 10
+	pingTimeout  = 2 * time.Second
+	pingInterval = 1 * time.Second
+	maxOpenConns = 25
+	connLifetime = 5 * time.Minute
 )
 
 func NewPostgresDB(dsn string) (*sql.DB, error) {
@@ -78,8 +78,8 @@ applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 func isApplied(db *sql.DB, version string) (bool, error) {
 	var applied bool
 	if err := db.QueryRow(
-`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)`, version,
-).Scan(&applied); err != nil {
+		`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)`, version,
+	).Scan(&applied); err != nil {
 		return false, fmt.Errorf("check migration %s: %w", version, err)
 	}
 	return applied, nil

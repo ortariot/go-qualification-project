@@ -1,12 +1,12 @@
 package service
 
 import (
-"context"
-"fmt"
+	"context"
+	"fmt"
 
-"advanced-blog-management-system/internal/errors/apperrors"
-"advanced-blog-management-system/internal/model"
-"advanced-blog-management-system/internal/repository"
+	"advanced-blog-management-system/internal/errors/apperrors"
+	"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/repository"
 )
 
 type PostService struct {

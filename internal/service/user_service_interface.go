@@ -1,9 +1,9 @@
 package service
 
 import (
-"context"
+	"context"
 
-"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/model"
 )
 
 type UserServiceInterface interface {
