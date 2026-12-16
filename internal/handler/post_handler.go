@@ -1,17 +1,16 @@
 package handler
 
 import (
-	"advanced-blog-management-system/internal/errors/apperrors"
-	"advanced-blog-management-system/internal/logger"
-	"advanced-blog-management-system/internal/middleware"
-	"advanced-blog-management-system/internal/model"
-	"advanced-blog-management-system/internal/service"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-playground/validator/v10"
+
+	"advanced-blog-management-system/internal/logger"
+	"advanced-blog-management-system/internal/model"
+	"advanced-blog-management-system/internal/service"
 )
 
 type PostHandler struct {
@@ -19,7 +18,6 @@ type PostHandler struct {
 	eventLogger *logger.EventLogger
 }
 
-// NewPostHandler создает новый экземпляр PostHandler
 func NewPostHandler(postService service.PostServiceInterface, eventLogger *logger.EventLogger) *PostHandler {
 	return &PostHandler{
 		postService: postService,
@@ -27,42 +25,93 @@ func NewPostHandler(postService service.PostServiceInterface, eventLogger *logge
 	}
 }
 
-// Create обрабатывает POST /api/posts
-// TODO: Получить userID из контекста, распарсить JSON, валидировать, вызвать postService.Create()
-// Вернуть PostResponse со статусом 201 или ошибку
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
-	// TODO: реализовать
+	var req model.PostCreateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+
+	userID := userIDFromRequest(r)
+	post, err := h.postService.Create(r.Context(), userID, &req)
+	if err != nil {
+		HandleServiceError(w, err)
+		return
+	}
+	h.eventLogger.LogEvent(fmt.Sprintf("user %d created post %d", userID, post.ID))
+
+	h.writePost(w, r, post, http.StatusCreated)
 }
 
-// GetByID обрабатывает GET /api/posts/{id}
-// TODO: Извлечь postID из URL, получить userID из контекста (может быть 0),
-// вызвать postService.GetByID(). Вернуть PostResponse (200) или ошибку
 func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
-	// TODO: реализовать
+	postID, ok := postIDFromURL(w, r)
+	if !ok {
+		return
+	}
+
+	post, err := h.postService.GetByID(r.Context(), postID, userIDFromRequest(r))
+	if err != nil {
+		HandleServiceError(w, err)
+		return
+	}
+	h.writePost(w, r, post, http.StatusOK)
 }
 
-// GetAll обрабатывает GET /api/posts?limit=10&offset=0
-// TODO: Получить limit и offset из query, валидировать (limit 1-100, default 10),
-// вызвать postService.GetAll(). Вернуть список постов и общее количество
 func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	// TODO: реализовать
+	limit, offset, err := parsePagination(r.URL.Query())
+	if err != nil {
+		WriteError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	posts, total, err := h.postService.GetAll(r.Context(), limit, offset)
+	if err != nil {
+		HandleServiceError(w, err)
+		return
+	}
+	h.writePostsList(w, r, posts, total, limit, offset)
 }
 
-// GetByAuthor обрабатывает GET /api/posts/author/{authorID}?limit=10&offset=0
-// TODO: Извлечь authorID из URL, получить limit и offset из query,
-// вызвать postService.GetByAuthor(). Вернуть список постов автора и общее количество
 func (h *PostHandler) GetByAuthor(w http.ResponseWriter, r *http.Request) {
-	// TODO: реализовать
+	authorID, err := strconv.Atoi(chi.URLParam(r, "authorID"))
+	if err != nil || authorID <= 0 {
+		WriteError(w, "invalid author id", http.StatusBadRequest)
+		return
+	}
+	limit, offset, err := parsePagination(r.URL.Query())
+	if err != nil {
+		WriteError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	posts, total, err := h.postService.GetByAuthor(r.Context(), authorID, limit, offset)
+	if err != nil {
+		HandleServiceError(w, err)
+		return
+	}
+	h.writePostsList(w, r, posts, total, limit, offset)
 }
 
-// respondWithJSON отправляет JSON ответ
-// TODO: Установить Content-Type, WriteHeader, закодировать JSON
-func (h *PostHandler) respondWithJSON(w http.ResponseWriter, data interface{}, statusCode int) {
-	// TODO: реализовать
+func (h *PostHandler) writePost(w http.ResponseWriter, r *http.Request, post *model.Post, statusCode int) {
+	resp, err := h.postService.ToResponse(r.Context(), post)
+	if err != nil {
+		HandleServiceError(w, err)
+		return
+	}
+	WriteJSON(w, resp, statusCode)
 }
 
-// respondWithError отправляет JSON ошибку
-// TODO: Создать ErrorResponse и отправить используя respondWithJSON()
-func (h *PostHandler) respondWithError(w http.ResponseWriter, message string, statusCode int) {
-	// TODO: реализовать
+func (h *PostHandler) writePostsList(w http.ResponseWriter, r *http.Request, posts []*model.Post, total, limit, offset int) {
+	items := make([]*model.PostResponse, 0, len(posts))
+	for _, post := range posts {
+		resp, err := h.postService.ToResponse(r.Context(), post)
+		if err != nil {
+			HandleServiceError(w, err)
+			return
+		}
+		items = append(items, resp)
+	}
+	WriteJSON(w, model.PostsListResponse{
+		Posts: items, Total: total, Limit: limit, Offset: offset,
+	}, http.StatusOK)
 }

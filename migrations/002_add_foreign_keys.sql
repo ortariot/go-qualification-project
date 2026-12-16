@@ -1,4 +1,3 @@
--- Добавляем внешние ключи
 ALTER TABLE posts
 ADD CONSTRAINT fk_posts_author
 FOREIGN KEY (author_id)

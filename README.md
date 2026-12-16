@@ -1,455 +1,225 @@
-#  Blog Management System
+# Blog Management System
 
-
-Дипломный проект на Go для разработки REST API блог-платформы с регистрацией пользователей, управлением постами и комментариями.
-
+Дипломный проект: REST API блог-платформы на Go — регистрация и вход (JWT),
+посты, комментарии, отложенное логирование действий пользователей в файл
+через канал и горутину, PostgreSQL, Docker.
 
 ## Технологический стек
 
-- **Язык:** Go 1.21+
-- **Стандартная библиотека:** net/http, encoding/json
-- **Аутентификация:** JWT (golang-jwt/jwt)
-- **Хеширование:** bcrypt (golang.org/x/crypto)
-- **Конфигурация:** godotenv
-- **Логирование:** горутины и каналы
+- **Язык:** Go 1.21+ (модуль собирается под Go 1.26)
+- **Роутер:** [chi](https://github.com/go-chi/chi)
+- **БД:** PostgreSQL (драйвер pgx v5 через database/sql), миграции из SQL-файлов
+- **Аутентификация:** JWT HS256 ([golang-jwt/jwt/v5](https://github.com/golang-jwt/jwt))
+- **Хеширование паролей:** bcrypt ([golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/bcrypt))
+- **Валидация:** [go-playground/validator/v10](https://github.com/go-playground/validator)
+- **Конфигурация:** переменные окружения + .env ([godotenv](https://github.com/joho/godotenv))
 - **Контейнеризация:** Docker, Docker Compose
+
+## Структура проекта
+
+```
+api/                    точка входа: main.go, роутер, DI, graceful shutdown
+internal/
+  config/               загрузка конфигурации из env
+  errors/apperrors/     сентинел-ошибки домена
+  handler/              HTTP-хендлеры (auth, posts, comments) + маппинг ошибок
+  logger/               EventLogger: канал + горутина-воркер, запись в log.txt
+  middleware/           аутентификация (JWT), логирование, recovery, CORS
+  model/                модели данных и DTO с валидацией
+  repository/           слой доступа к данным (PostgreSQL)
+  service/              бизнес-логика (users, posts, comments)
+migrations/             SQL-миграции (применяются автоматически при старте)
+pkg/
+  auth/                 JWT-менеджер (выпуск и проверка токенов)
+  database/             подключение к PostgreSQL, миграции
+```
 
 ## Быстрый старт
 
-### Предварительные требования
-
-- Go 1.21 или выше
-- Docker и Docker Compose (опционально)
-
-### 1. Подготовка окружения
+### 1. Подготовка
 
 ```bash
-# Клонировать репозиторий
 git clone <repo-url>
-cd template_project
-
-# Скопировать конфигурацию
-cp .env.example .env
-
-# Установить Go зависимости
+cd diplom
+cp .env.example .env   # при необходимости поправьте значения
 go mod download
 ```
 
-### 2. Разработка и реализация
+### 2. Запуск БД и приложения
 
-После реализации всех компонентов по TODO комментариям:
-
-```bash
-# Запустить приложение локально
-go run cmd/api/main.go
-
-# Приложение будет доступно на http://localhost:8080
-```
-
-### 3. Запуск в Docker (опционально)
+Вариант А — всё в Docker:
 
 ```bash
-# Собрать и запустить в Docker
-docker-compose up --build
-
-# Остановить
-docker-compose down
+docker compose up --build   # postgres + api
 ```
 
+Вариант Б — локальный запуск (БД в Docker):
 
-### Что нужно реализовать ❌
+```bash
+docker compose up -d postgres
+go run ./api
+```
 
-Проект содержит TODO комментарии, которые указывают что реализовать:
+Приложение доступно на http://localhost:8080.
+Миграции применяются автоматически при старте (таблица schema_migrations
+гарантирует однократное применение каждого файла).
 
-#### 1. **Storage (работа с JSON файлами)** - `internal/storage/`
+### 3. Остановка
 
-Создайте файлы для работы с данными:
-- `user_storage.go` - сохранение/загрузка пользователей
-- `post_storage.go` - сохранение/загрузка постов
-- `comment_storage.go` - сохранение/загрузка комментариев
-
-Функции для реализации:
-- Загрузка данных из JSON при старте
-- Сохранение новых объектов в JSON
-- Поиск объектов по ID
-- Проверка существования по email/username
-- Синхронизация (написать в файл сразу)
-
-#### 2. **JWT токены** - `pkg/auth/jwt.go`
-
-- `GenerateToken(userID int, email string) (string, error)` - создание токена
-- `ValidateToken(tokenString string) (int, error)` - проверка токена, возврат userID
-
-#### 3. **Middleware** - `internal/middleware/`
-
-- `AuthMiddleware` - проверка JWT токена в заголовке Authorization
-- `LoggingMiddleware` - логирование HTTP запросов
-
-#### 4. **Обработчики** - `internal/handler/`
-
-Реализуйте методы обработчиков:
-
-**AuthHandler:**
-- `Register(w http.ResponseWriter, r *http.Request)` - POST /register
-- `Login(w http http.ResponseWriter, r *http.Request)` - POST /login
-
-**PostHandler:**
-- `Create(w http.ResponseWriter, r *http.Request)` - POST /posts
-- `GetAll(w http.ResponseWriter, r *http.Request)` - GET /posts
-- `GetByID(w http.ResponseWriter, r *http.Request)` - GET /posts/{id}
-
-**CommentHandler:**
-- `Create(w http.ResponseWriter, r *http.Request)` - POST /posts/{id}/comments
-- `GetByPost(w http.ResponseWriter, r *http.Request)` - GET /posts/{id}/comments
-
-#### 5. **Event Logger** - `internal/logger/event_logger.go`
-
-Логирование создания постов и комментариев:
-- `NewEventLogger(filePath string) *EventLogger` - инициализация
-- `LogEvent(event string)` - отправка события в канал
-- `Start()` - запуск worker горутины
-- `Stop()` - остановка логера при завершении приложения
-- `worker()` - горутина, которая записывает логи в файл с задержкой
-
-#### 6. **Главная функция** - `cmd/api/main.go`
-
-Инициализируйте:
-- Загрузку переменных окружения (.env)
-- JWT менеджер
-- Storage (пользователей, постов, комментариев)
-- Event Logger
-- Обработчики
-- Middleware
-- HTTP маршруты
-- HTTP сервер
-- Graceful shutdown (обработка Ctrl+C)
+```bash
+docker compose down          # остановить контейнеры
+docker compose down -v       # удалить ещё и данные БД
+```
 
 ## API эндпоинты
 
-### Публичные эндпоинты
+Все эндпоинты доступны и в корне (`POST /register`), и под префиксом `/api`
+(`POST /api/register`). Все ответы — JSON.
+
+### Публичные
 
 ```
-GET    /api/health                     # Проверка здоровья API
-POST   /api/register                   # Регистрация пользователя
-POST   /api/login                      # Вход пользователя
-GET    /api/posts                      # Получить все посты
-GET    /api/posts/{id}                 # Получить пост по ID
-GET    /api/posts/{id}/comments        # Получить комментарии к посту
+GET    /health                /api/health              -> {"status":"ok"}
+POST   /register              /api/register            регистрация -> 201 + токен
+POST   /login                 /api/login               вход -> 200 + токен
+GET    /posts                 /api/posts               список постов (limit, offset)
+GET    /posts/{id}            /api/posts/{id}          пост по ID
+GET    /posts/author/{id}     /api/posts/author/{id}   посты автора (limit, offset)
+GET    /posts/{id}/comments   /api/posts/{id}/comments комментарии поста
 ```
 
-### Защищенные эндпоинты (требуют Authorization: Bearer TOKEN)
+### Защищённые (заголовок `Authorization: Bearer <token>`)
 
 ```
-POST   /api/posts                      # Создать пост
-POST   /api/posts/{id}/comments        # Добавить комментарий к посту
+POST   /posts                 /api/posts               создать пост -> 201
+POST   /posts/{id}/comments   /api/posts/{id}/comments создать комментарий -> 201
+GET    /profile               /api/profile             профиль текущего пользователя
 ```
+
+### Пагинация
+
+`GET /posts?limit=10&offset=0` — limit 1..100 (по умолчанию 10), offset >= 0.
 
 ## Примеры запросов
 
-### Health Check
 ```bash
+# Health check
 curl http://localhost:8080/api/health
-```
 
-**Ответ:**
-```json
-{
-  "status": "ok"
-}
-```
-
-### Регистрация пользователя
-```bash
+# Регистрация -> 201, в ответе JWT-токен
 curl -X POST http://localhost:8080/api/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "email": "test@example.com",
-    "password": "password123"
-  }'
-```
+  -H 'Content-Type: application/json' \
+  -d '{"username":"testuser","email":"test@example.com","password":"password123"}'
 
-**Ответ (201 Created):**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": 1,
-    "username": "testuser",
-    "email": "test@example.com",
-    "created_at": "2024-01-15T10:30:00Z"
-  }
-}
-```
-
-### Вход пользователя
-```bash
+# Вход
 curl -X POST http://localhost:8080/api/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "test@example.com",
-    "password": "password123"
-  }'
-```
+  -H 'Content-Type: application/json' \
+  -d '{"email":"test@example.com","password":"password123"}'
 
-**Ответ (200 OK):**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": 1,
-    "username": "testuser",
-    "email": "test@example.com",
-    "created_at": "2024-01-15T10:30:00Z"
-  }
-}
-```
-
-### Создание поста (требуется токен)
-```bash
+# Создание поста (требуется токен)
 curl -X POST http://localhost:8080/api/posts \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
-  -d '{
-    "title": "My First Post",
-    "content": "This is the content of my first post"
-  }'
-```
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"title":"My first post","content":"Hello, world!"}'
 
-**Ответ (201 Created):**
-```json
-{
-  "id": 1,
-  "title": "My First Post",
-  "content": "This is the content of my first post",
-  "author_id": 1,
-  "created_at": "2024-01-15T10:35:00Z"
-}
-```
+# Список постов с пагинацией
+curl 'http://localhost:8080/api/posts?limit=10&offset=0'
 
-### Получение всех постов
-```bash
-curl http://localhost:8080/api/posts
-```
-
-**Ответ (200 OK):**
-```json
-[
-  {
-    "id": 1,
-    "title": "My First Post",
-    "content": "This is the content of my first post",
-    "author_id": 1,
-    "created_at": "2024-01-15T10:35:00Z"
-  }
-]
-```
-
-### Получение конкретного поста
-```bash
-curl http://localhost:8080/api/posts/1
-```
-
-**Ответ (200 OK):**
-```json
-{
-  "id": 1,
-  "title": "My First Post",
-  "content": "This is the content of my first post",
-  "author_id": 1,
-  "created_at": "2024-01-15T10:35:00Z"
-}
-```
-
-### Добавление комментария (требуется токен)
-```bash
+# Комментарий к посту 1 (требуется токен)
 curl -X POST http://localhost:8080/api/posts/1/comments \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
-  -d '{
-    "content": "Great post!"
-  }'
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"content":"Great post!"}'
+
+# Комментарии поста 1
+curl http://localhost:8080/api/posts/1/comments
+
+# Профиль текущего пользователя
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/profile
 ```
 
-**Ответ (201 Created):**
+## Формат ответов
+
+Посты и комментарии возвращаются вместе с объектом автора:
+
 ```json
 {
   "id": 1,
-  "content": "Great post!",
-  "post_id": 1,
-  "author_id": 2,
-  "created_at": "2024-01-15T10:40:00Z"
+  "title": "My first post",
+  "content": "Hello, world!",
+  "author_id": 1,
+  "author": {"id": 1, "username": "testuser", "email": "test@example.com", "created_at": "..."},
+  "created_at": "2026-12-17T12:00:00Z"
 }
 ```
 
-### Получение комментариев к посту
-```bash
-curl http://localhost:8080/api/posts/1/comments
-```
+Списки:
 
-**Ответ (200 OK):**
 ```json
-[
-  {
-    "id": 1,
-    "content": "Great post!",
-    "post_id": 1,
-    "author_id": 2,
-    "created_at": "2024-01-15T10:40:00Z"
-  }
-]
+{"posts": [...], "total": 42, "limit": 10, "offset": 0}
 ```
 
-## Конфигурация
+Ошибки:
 
-Переменные окружения задаются в файле `.env`:
+```json
+{"error": "Bad Request", "message": "invalid post id"}
+```
+
+Коды: 400 (валидация/некорректные параметры), 401 (нет/неверный токен,
+неверный пароль), 403, 404 (не найдено), 409 (email/username занят),
+500 (внутренняя ошибка).
+
+## Отложенное логирование действий
+
+При создании поста или комментария хендлер отправляет строку-событие в канал:
+
+```
+user 5 created post 12
+user 5 created comment 7
+```
+
+Отдельная горутина-воркер читает события из канала (буфер 100) и с задержкой
+~1.5 секунды пишет их в файл `log.txt` в формате `[время] событие`.
+Отправка события неблокирующая: при переполнении буфера событие
+сбрасывается с предупреждением в консоль. При остановке сервера (SIGINT/
+SIGTERM) воркер корректно дописывает накопившиеся события уже без задержки
+и завершает работу.
+
+## Конфигурация (.env)
 
 ```env
-# Server
+# PostgreSQL (сервис postgres в docker-compose)
+PG_USER=orbital
+PG_PASSWORD=orbital
+PG_DB=orbital
+
+# Сервер
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8080
 
 # JWT
-JWT_SECRET=your-secret-key-change-in-production
+JWT_SECRET=dev-secret-change-me
 JWT_EXPIRY_HOURS=24
 
-# Data storage
-DATA_DIR=./data
-LOGS_FILE=./logs.txt
+# БД для локального запуска (в docker compose подставляется автоматически)
+DB_HOST=localhost
+DB_PORT=5433
+DB_USER=orbital
+DB_PASSWORD=orbital
+DB_NAME=orbital
+DB_SSLMODE=disable
 
-# Environment
-ENV=development
-```
-
-## Логирование событий
-
-Приложение логирует события создания постов и комментариев в файл `logs.txt`:
-
-```
-[2024-01-15 10:35:45] user 1 created post 1
-[2024-01-15 10:40:20] user 2 created comment 1
-```
-
-Логирование реализовано с использованием:
-- **Канала** (channel) для отправки событий
-- **Горутины** (goroutine) для асинхронной записи в файл
-- **Задержки** (sleep) для демонстрации отложенной обработки
-
-## Архитектура приложения
-
-```
-┌─────────────────┐
-│  HTTP Requests  │
-└────────┬────────┘
-         │
-┌────────▼────────────────────────┐
-│ Middleware (Auth, Logging)      │
-└────────┬────────────────────────┘
-         │
-┌────────▼─────────────┐
-│ Handlers (HTTP API)  │ ← Парсинг JSON, валидация
-└────────┬─────────────┘
-         │
-┌────────▼─────────────┐
-│ Storage (JSON)       │ ← Сохранение/загрузка данных
-└────────┬─────────────┘
-         │
-┌────────▼──────────────┐
-│ JSON файлы            │ ← users.json, posts.json, comments.json
-└───────────────────────┘
-```
-
-## Ключевые концепции
-
-### Структуры (Structs)
-
-Используйте теги для JSON сериализации:
-```go
-type User struct {
-    ID        int       `json:"id"`
-    Username  string    `json:"username"`
-    Email     string    `json:"email"`
-    Password  string    `json:"-"`  // Не включать в JSON
-    CreatedAt time.Time `json:"created_at"`
-}
-```
-
-### JWT токены
-
-Токены генерируются при регистрации/входе и проверяются в middleware:
-```
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-```
-
-### Горутины и каналы
-
-Event Logger использует канал для отправки событий и горутину для их обработки:
-```go
-eventsChan := make(chan string, 100)
-go worker(eventsChan)  // Горутина записывает логи
-eventsChan <- "user 1 created post 1"  // Отправка события
-```
-
-### Обработка ошибок
-
-Всегда проверяйте ошибки и возвращайте правильные HTTP коды:
-```go
-if err != nil {
-    if err == ErrUserNotFound {
-        http.Error(w, "User not found", http.StatusNotFound)
-        return
-    }
-    http.Error(w, "Internal server error", http.StatusInternalServerError)
-    return
-}
+# Лог событий
+EVENT_LOG_PATH=log.txt
 ```
 
 ## Полезные команды
 
 ```bash
-# Скачать зависимости
-go mod download
-
-# Запустить приложение
-go run cmd/api/main.go
-
-# Собрать приложение
-go build -o api ./cmd/api/main.go
-./api
-
-# Запустить в Docker
-docker-compose up --build
-
-# Остановить Docker сервисы
-docker-compose down
-
-# Просмотреть логи приложения
-tail -f logs.txt
-
-# Проверить JSON файлы данных
-cat data/users.json
-cat data/posts.json
-cat data/comments.json
+go build ./...        # сборка
+go vet ./...         # статический анализ
+gofmt -l .           # проверка форматирования
+go run ./api         # локальный запуск
+docker compose up --build  # запуск в Docker
+tail -f log.txt      # просмотр лога событий
 ```
-
-## Требования к сдаче
-
-Перед отправкой убедитесь, что:
-
-- ✅ Все 6 публичных эндпоинтов работают
-- ✅ Оба защищенных эндпоинта работают (требуют токен)
-- ✅ Регистрация создает уникального пользователя
-- ✅ Авторизация выдает JWT токен
-- ✅ Посты и комментарии сохраняются в JSON файлы
-- ✅ Логирование работает (события в logs.txt с задержкой)
-- ✅ Приложение запускается через `go run` и Docker
-- ✅ Коды ошибок правильные (400, 401, 404, 500 и т.д.)
-- ✅ README актуален
-
-## Полезные ссылки
-
-- [Go Tour](https://tour.golang.org/) - интерактивное введение в Go
-- [HTTP пакет в Go](https://pkg.go.dev/net/http) - официальная документация
-- [JSON в Go](https://pkg.go.dev/encoding/json) - работа с JSON
-- [JWT-go документация](https://github.com/golang-jwt/jwt) - JWT токены
-- [bcrypt документация](https://pkg.go.dev/golang.org/x/crypto/bcrypt) - хеширование паролей

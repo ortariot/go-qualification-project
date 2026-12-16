@@ -2,24 +2,14 @@ package apperrors
 
 import "errors"
 
-// TODO: Определить переменные ошибок приложения
-// Используйте errors.New() для создания каждой ошибки.
-// Необходимы следующие ошибки:
-// - ErrUnauthorized - пользователь не аутентифицирован
-// - ErrForbidden - пользователь не имеет прав доступа
-// - ErrUserNotFound - пользователь не найден в БД
-// - ErrUserAlreadyExists - пользователь с таким email/username уже существует
-// - ErrInvalidCredentials - неверный email или пароль при входе
-// - ErrPostNotFound - пост не найден в БД
-// - ErrCommentNotFound - комментарий не найден в БД
-// - ErrInvalidPostID - передан невалидный ID поста
-//
-// Эти переменные будут использоваться в:
-// - Services: возвращать эти ошибки для обозначения бизнес-логики
-// - Handlers: проверять ошибки через errors.Is() и возвращать нужные HTTP коды
-//
-// Пример создания:
-// var (
-//     ErrExample = errors.New("example error message")
-//     ErrOther = errors.New("other error message")
-// )
+var (
+ErrUnauthorized       = errors.New("unauthorized")
+ErrForbidden          = errors.New("forbidden")
+ErrUserNotFound       = errors.New("user not found")
+ErrUserAlreadyExists  = errors.New("user with this email or username already exists")
+ErrInvalidCredentials = errors.New("invalid email or password")
+ErrPostNotFound       = errors.New("post not found")
+ErrCommentNotFound    = errors.New("comment not found")
+ErrInvalidPostID      = errors.New("invalid post id")
+ErrInvalidContent     = errors.New("invalid content")
+)

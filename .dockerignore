@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+log.txt
+README.md
+task.txt
+task.py
+Dockerfile
+docker-compose.yml
+.dockerignore

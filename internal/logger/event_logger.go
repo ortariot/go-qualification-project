@@ -4,46 +4,69 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"sync/atomic"
 	"time"
 )
 
-// TODO: Реализовать структуру EventLogger
-// Должна содержать: канал для событий, канал завершения, файл для записи
+const (
+	eventsChanSize = 100
+	writeDelay     = 1500 * time.Millisecond
+)
+
 type EventLogger struct {
-	// TODO: добавить поля структуры
+	eventsChan chan string
+	done       chan struct{}
+	file       *os.File
+	draining   atomic.Bool
 }
 
-// TODO: Реализовать NewEventLogger()
-// Открыть файл для логирования (создать если не существует, дописывать в конец)
-// Инициализировать каналы (размер 100 для eventsChan)
-// Вернуть инициализированный EventLogger
-func NewEventLogger(filePath string) *EventLogger {
-	// TODO: реализовать
-	return nil
+func NewEventLogger(filePath string) (*EventLogger, error) {
+	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return nil, fmt.Errorf("open event log file %s: %w", filePath, err)
+	}
+	return &EventLogger{
+		eventsChan: make(chan string, eventsChanSize),
+		done:       make(chan struct{}),
+		file:       file,
+	}, nil
 }
 
-// TODO: Реализовать LogEvent()
-// Отправить событие в канал eventsChan (неблокирующе)
-// Если канал переполнен - залогировать warning
 func (el *EventLogger) LogEvent(event string) {
-	// TODO: реализовать
+	select {
+	case el.eventsChan <- event:
+	default:
+		log.Printf("[event-logger] WARNING: channel is full, event dropped: %q", event)
+	}
 }
 
-// TODO: Реализовать Start()
-// Запустить worker в отдельной горутине
 func (el *EventLogger) Start() {
-	// TODO: реализовать
+	go el.worker()
 }
 
-// TODO: Реализовать worker()
-// Читать события из канала, добавлять timestamp, писать в файл
-// Когда канал закроется - закрыть файл и сигнализировать done канал
 func (el *EventLogger) worker() {
-	// TODO: реализовать
+	defer close(el.done)
+
+	for event := range el.eventsChan {
+		if !el.draining.Load() {
+			time.Sleep(writeDelay)
+		}
+		el.write(event)
+	}
+	if err := el.file.Close(); err != nil {
+		log.Printf("[event-logger] close file: %v", err)
+	}
 }
 
-// TODO: Реализовать Stop()
-// Закрыть канал eventsChan, дождаться завершения worker, залогировать сообщение
+func (el *EventLogger) write(event string) {
+	if _, err := fmt.Fprintf(el.file, "[%s] %s\n", time.Now().Format(time.RFC3339), event); err != nil {
+		log.Printf("[event-logger] write: %v", err)
+	}
+}
+
 func (el *EventLogger) Stop() {
-	// TODO: реализовать
+	el.draining.Store(true)
+	close(el.eventsChan)
+	<-el.done
+	log.Println("[event-logger] stopped")
 }

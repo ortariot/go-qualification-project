@@ -1,12 +1,24 @@
 package repository
 
 import (
-	"advanced-blog-management-system/internal/model"
-	"context"
-	"database/sql"
-	"fmt"
-	"time"
+"context"
+"database/sql"
+"errors"
+"fmt"
+"time"
+
+"github.com/jackc/pgx/v5/pgconn"
+
+"advanced-blog-management-system/internal/errors/apperrors"
+"advanced-blog-management-system/internal/model"
 )
+
+const uniqueViolation = "23505"
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation
+}
 
 type UserRepo struct {
 	db *sql.DB
@@ -16,62 +28,95 @@ func NewUserRepo(db *sql.DB) *UserRepo {
 	return &UserRepo{db: db}
 }
 
-// TODO: Реализовать Create()
-// INSERT INTO users (username, email, password, created_at, updated_at) VALUES (...) RETURNING id
-// Установить CreatedAt, UpdatedAt = time.Now(), сканировать ID в user
 func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
-	// TODO: реализовать
+	now := time.Now()
+	user.CreatedAt, user.UpdatedAt = now, now
+
+	err := r.db.QueryRowContext(ctx,
+`INSERT INTO users (username, email, password, created_at, updated_at)
+		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+user.Username, user.Email, user.Password, now, now,
+).Scan(&user.ID)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return apperrors.ErrUserAlreadyExists
+		}
+		return fmt.Errorf("insert user: %w", err)
+	}
 	return nil
 }
 
-// TODO: Реализовать GetByID()
-// SELECT ... FROM users WHERE id = $1
-// Если no rows - вернуть nil, nil; если error - вернуть fmt.Errorf()
 func (r *UserRepo) GetByID(ctx context.Context, id int) (*model.User, error) {
-	// TODO: реализовать
-	return nil, nil
+	return r.scanOne(ctx, `SELECT id, username, email, password, created_at, updated_at
+		FROM users WHERE id = $1`, id)
 }
 
-// TODO: Реализовать GetByEmail()
-// SELECT ... FROM users WHERE email = $1
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, error) {
-	// TODO: реализовать
-	return nil, nil
+	return r.scanOne(ctx, `SELECT id, username, email, password, created_at, updated_at
+		FROM users WHERE email = $1`, email)
 }
 
-// TODO: Реализовать GetByUsername()
-// SELECT ... FROM users WHERE username = $1
 func (r *UserRepo) GetByUsername(ctx context.Context, username string) (*model.User, error) {
-	// TODO: реализовать
-	return nil, nil
+	return r.scanOne(ctx, `SELECT id, username, email, password, created_at, updated_at
+		FROM users WHERE username = $1`, username)
 }
 
-// TODO: Реализовать ExistsByEmail()
-// SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)
 func (r *UserRepo) ExistsByEmail(ctx context.Context, email string) (bool, error) {
-	// TODO: реализовать
-	return false, nil
+	return r.exists(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, email)
 }
 
-// TODO: Реализовать ExistsByUsername()
-// SELECT EXISTS(SELECT 1 FROM users WHERE username = $1)
 func (r *UserRepo) ExistsByUsername(ctx context.Context, username string) (bool, error) {
-	// TODO: реализовать
-	return false, nil
+	return r.exists(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE username = $1)`, username)
 }
 
-// TODO: Реализовать Update()
-// UPDATE users SET username = $1, email = $2, password = $3, updated_at = $4 WHERE id = $5
-// Установить UpdatedAt = time.Now(), проверить RowsAffected, вернуть ошибку если 0 rows
 func (r *UserRepo) Update(ctx context.Context, user *model.User) error {
-	// TODO: реализовать
+	user.UpdatedAt = time.Now()
+
+	res, err := r.db.ExecContext(ctx,
+`UPDATE users SET username = $1, email = $2, password = $3, updated_at = $4
+		 WHERE id = $5`,
+user.Username, user.Email, user.Password, user.UpdatedAt, user.ID)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return apperrors.ErrUserAlreadyExists
+		}
+		return fmt.Errorf("update user %d: %w", user.ID, err)
+	}
+	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
+		return apperrors.ErrUserNotFound
+	}
 	return nil
 }
 
-// TODO: Реализовать Delete()
-// DELETE FROM users WHERE id = $1
-// Проверить RowsAffected, вернуть ошибку если 0 rows
 func (r *UserRepo) Delete(ctx context.Context, id int) error {
-	// TODO: реализовать
+	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("delete user %d: %w", id, err)
+	}
+	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
+		return apperrors.ErrUserNotFound
+	}
 	return nil
+}
+
+func (r *UserRepo) scanOne(ctx context.Context, query string, args ...any) (*model.User, error) {
+	user := &model.User{}
+	err := r.db.QueryRowContext(ctx, query, args...).Scan(
+&user.ID, &user.Username, &user.Email, &user.Password, &user.CreatedAt, &user.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query user: %w", err)
+	}
+	return user, nil
+}
+
+func (r *UserRepo) exists(ctx context.Context, query string, args ...any) (bool, error) {
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check user exists: %w", err)
+	}
+	return exists, nil
 }

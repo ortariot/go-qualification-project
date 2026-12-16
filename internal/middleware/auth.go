@@ -1,93 +1,98 @@
 package middleware
 
 import (
-	"advanced-blog-management-system/pkg/auth"
 	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"advanced-blog-management-system/pkg/auth"
 )
 
-// contextKey - кастомный тип, чтобы избежать коллизии
 type contextKey string
 
 const (
-	// TODO: Определить константы для ключей контекста
-	// UserIDKey, UserEmailKey, UserNameKey типа contextKey
 	UserIDKey    contextKey = "userID"
 	UserEmailKey contextKey = "userEmail"
 	UserNameKey  contextKey = "username"
 )
 
-// TODO: Добавить структура AuthMiddleware с полем jwtManager
-// Конструктор NewAuthMiddleware(jwtManager *auth.JWTManager) *AuthMiddleware
 type AuthMiddleware struct {
 	jwtManager *auth.JWTManager
 }
 
-// TODO: Реализовать конструктор NewAuthMiddleware
 func NewAuthMiddleware(jwtManager *auth.JWTManager) *AuthMiddleware {
-	return &AuthMiddleware{
-		jwtManager: jwtManager,
-	}
+	return &AuthMiddleware{jwtManager: jwtManager}
 }
 
-// TODO: Реализовать метод RequireAuth(next http.HandlerFunc) http.HandlerFunc
-// Извлечь токен из заголовка Authorization, валидировать,
-// добавить userID, email, username в контекст, передать управление дальше
-// Вернуть 401 если токена нет или он невалидный
 func (m *AuthMiddleware) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// TODO: реализовать
-		next(w, r)
+		claims, ok := m.claimsFromRequest(w, r)
+		if !ok {
+			return
+		}
+		next(w, r.WithContext(withUserClaims(r.Context(), claims)))
 	}
 }
 
-// TODO: Реализовать метод OptionalAuth(next http.HandlerFunc) http.HandlerFunc
-// Попытаться извлечь и валидировать токен, но не требовать его
-// Если токена нет или он невалидный - пропустить и передать управление дальше
-// Если токен валидный - добавить userID, email, username в контекст
 func (m *AuthMiddleware) OptionalAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// TODO: реализовать
+		if token := extractToken(r); token != "" {
+			if claims, err := m.jwtManager.Parse(token); err == nil {
+				r = r.WithContext(withUserClaims(r.Context(), claims))
+			}
+		}
 		next(w, r)
 	}
 }
 
-// TODO: Реализовать GetUserIDFromContext(ctx context.Context)
-// Получить значение из контекста по UserIDKey и привести к типу int
-// Вернуть (userID int, ok bool)
+func (m *AuthMiddleware) claimsFromRequest(w http.ResponseWriter, r *http.Request) (*auth.UserClaims, bool) {
+	token := extractToken(r)
+	if token == "" {
+		respondWithError(w, "missing or malformed Authorization header", http.StatusUnauthorized)
+		return nil, false
+	}
+	claims, err := m.jwtManager.Parse(token)
+	if err != nil {
+		respondWithError(w, "invalid or expired token", http.StatusUnauthorized)
+		return nil, false
+	}
+	return claims, true
+}
+
+func withUserClaims(ctx context.Context, claims *auth.UserClaims) context.Context {
+	ctx = context.WithValue(ctx, UserIDKey, claims.UserID)
+	ctx = context.WithValue(ctx, UserEmailKey, claims.Email)
+	return context.WithValue(ctx, UserNameKey, claims.Username)
+}
+
 func GetUserIDFromContext(ctx context.Context) (int, bool) {
-	// TODO: реализовать
-	return 0, false
+	userID, ok := ctx.Value(UserIDKey).(int)
+	return userID, ok
 }
 
-// TODO: Реализовать GetUserEmailFromContext(ctx context.Context)
-// Получить значение из контекста по UserEmailKey и привести к типу string
 func GetUserEmailFromContext(ctx context.Context) (string, bool) {
-	// TODO: реализовать
-	return "", false
+	email, ok := ctx.Value(UserEmailKey).(string)
+	return email, ok
 }
 
-// TODO: Реализовать GetUsernameFromContext(ctx context.Context)
-// Получить значение из контекста по UserNameKey и привести к типу string
 func GetUsernameFromContext(ctx context.Context) (string, bool) {
-	// TODO: реализовать
-	return "", false
+	username, ok := ctx.Value(UserNameKey).(string)
+	return username, ok
 }
 
-// TODO: Реализовать приватную функцию extractToken(r *http.Request)
-// Получить заголовок Authorization, проверить формат "Bearer <token>"
-// Вернуть токен (вторую часть) или пустую строку если формат неверный
 func extractToken(r *http.Request) string {
-	// TODO: реализовать
-	return ""
+	parts := strings.SplitN(r.Header.Get("Authorization"), " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(parts[1])
 }
 
-func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
+func respondWithJSON(w http.ResponseWriter, code int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(payload)
+	_ = json.NewEncoder(w).Encode(payload)
 }
 
 func respondWithError(w http.ResponseWriter, message string, code int) {
