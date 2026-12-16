@@ -20,11 +20,27 @@ services:
           cpus: "1.0"
           memory: 512M
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
   api:
     build: .
     environment:
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: "8080"
+      REDIS_ADDR: redis:6379
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_USER: ${PG_USER:-orbital}
@@ -38,6 +54,8 @@ services:
       - "8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     deploy:
       resources:

@@ -8,7 +8,8 @@
 
 - **Язык:** Go 1.21+ (модуль собирается под Go 1.26)
 - **Роутер:** [chi](https://github.com/go-chi/chi)
-- **БД:** PostgreSQL (драйвер pgx v5 через database/sql), миграции из SQL-файлов
+- **БД:** PostgreSQL (драйвер pgx v5 через database/sql), миграции [golang-migrate](https://github.com/golang-migrate/migrate)
+- **Кэш / рейт-лимитинг:** Redis ([go-redis](https://github.com/redis/go-redis))
 - **Аутентификация:** JWT HS256 ([golang-jwt/jwt/v5](https://github.com/golang-jwt/jwt))
 - **Хеширование паролей:** bcrypt ([golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/bcrypt))
 - **Валидация:** [go-playground/validator/v10](https://github.com/go-playground/validator)
@@ -131,6 +132,13 @@ GET    /profile               /api/profile             профиль текущ
 
 `GET /posts?limit=10&offset=0` — limit 1..100 (по умолчанию 10), offset >= 0.
 
+### Рейт-лимитинг
+
+Все запросы ограничены по частоте: до 100 запросов в минуту с одного IP
+(фиксированное окно, хранится в Redis). При превышении возвращается
+`429 Too Many Requests` с заголовком `Retry-After`. Задержка повтора растёт
+логарифмически с количеством нарушений (максимум 60 секунд).
+
 ## Примеры запросов
 
 ```bash
@@ -227,6 +235,9 @@ PG_DB=orbital
 # Сервер
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8080
+
+# Redis (рейт-лимитинг)
+REDIS_ADDR=localhost:6379
 
 # JWT
 JWT_SECRET=dev-secret-change-me

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 
 	"advanced-blog-management-system/internal/config"
 	"advanced-blog-management-system/internal/handler"
@@ -54,7 +57,11 @@ func newTestAPI(t *testing.T) http.Handler {
 	loggingMW := middleware.NewLoggingMiddleware(log.New(io.Discard, "", 0))
 	authMW := middleware.NewAuthMiddleware(jwtManager)
 
-	return setupRouter(authHandler, postHandler, commentHandler, loggingMW, authMW)
+	redisClient := redis.NewClient(&redis.Options{Addr: "localhost:6379"})
+	t.Cleanup(func() { redisClient.Close() })
+	rateLimitMW := middleware.NewRateLimitMiddleware(redisClient, time.Minute, 1000)
+
+	return setupRouter(authHandler, postHandler, commentHandler, loggingMW, authMW, rateLimitMW)
 }
 
 func doReq(r http.Handler, method, path, token string, body any) *httptest.ResponseRecorder {
@@ -206,4 +213,37 @@ func TestAPIEndpoints(t *testing.T) {
 			t.Fatalf("profile: email = %q, want %q", resp.Email, email)
 		}
 	})
+}
+
+func TestRateLimit(t *testing.T) {
+	client := redis.NewClient(&redis.Options{Addr: "localhost:6379"})
+	defer client.Close()
+	if err := client.Ping(context.Background()).Err(); err != nil {
+		t.Skipf("redis unavailable, skipping rate limit test: %v", err)
+	}
+
+	rl := middleware.NewRateLimitMiddleware(client, time.Minute, 2)
+	h := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	ip := fmt.Sprintf("198.51.100.%d", time.Now().UnixNano()%250+1)
+	send := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = ip + ":1000"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if send().Code != http.StatusNoContent || send().Code != http.StatusNoContent {
+		t.Fatal("first two requests should pass")
+	}
+	rec := send()
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("third request: got %d, want 429", rec.Code)
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Fatal("missing Retry-After header")
+	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/joho/godotenv"
+	"github.com/redis/go-redis/v9"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 
 	_ "advanced-blog-management-system/docs"
@@ -67,7 +68,11 @@ func main() {
 	loggingMW := middleware.NewLoggingMiddleware(log.New(os.Stdout, "", log.LstdFlags))
 	authMW := middleware.NewAuthMiddleware(jwtManager)
 
-	router := setupRouter(authHandler, postHandler, commentHandler, loggingMW, authMW)
+	redisClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
+	defer redisClient.Close()
+	rateLimitMW := middleware.NewRateLimitMiddleware(redisClient, time.Minute, 100)
+
+	router := setupRouter(authHandler, postHandler, commentHandler, loggingMW, authMW, rateLimitMW)
 
 	server := &http.Server{
 		Addr:         net.JoinHostPort(cfg.ServerHost, cfg.ServerPort),
@@ -107,11 +112,13 @@ func setupRouter(
 	commentHandler *handler.CommentHandler,
 	loggingMW *middleware.LoggingMiddleware,
 	authMW *middleware.AuthMiddleware,
+	rateLimitMW *middleware.RateLimitMiddleware,
 ) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(loggingMW.Recovery)
 	r.Use(loggingMW.Logger)
 	r.Use(loggingMW.CORS)
+	r.Use(rateLimitMW.Middleware)
 
 	r.Get("/swagger", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/swagger/index.html", http.StatusMovedPermanently)

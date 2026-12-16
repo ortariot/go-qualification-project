@@ -11,6 +11,7 @@ type Config struct {
 	ServerHost   string
 	ServerPort   string
 	DB           DBConfig
+	RedisAddr    string
 	JWT          JWTConfig
 	EventLogPath string
 }
@@ -46,6 +47,7 @@ func Load() *Config {
 			Name:     getenv("DB_NAME", "orbital"),
 			SSLMode:  getenv("DB_SSLMODE", "disable"),
 		},
+		RedisAddr: getenv("REDIS_ADDR", "localhost:6379"),
 		JWT: JWTConfig{
 			Secret:      getenv("JWT_SECRET", ""),
 			ExpiryHours: getenvInt("JWT_EXPIRY_HOURS", 24),
